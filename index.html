@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+                <style>.lw { font-size: 60px; font-family: Arial, Helvetica, sans-serif; }</style>
+            </head>
+            <body>
+                
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحدي الـ 500 - نسخة الوقت</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&amp;display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --dark-blue: #0f172a;
+            --accent-blue: #38bdf8;
+            --danger: #ef4444;
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: var(--bg-gradient);
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #f8fafc;
+        }
+
+        .game-card {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(12px);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+
+        /* تنسيق العداد */
+        #timer {
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--accent-blue);
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+
+        .timer-low { color: var(--danger) !important; animation: blink 1s infinite; }
+
+        input[type="number"] {
+            width: 120px;
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            background: #0f172a;
+            color: white;
+            font-size: 1.5rem;
+            text-align: center;
+            outline: none;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 12px 30px;
+            background: var(--accent-blue);
+            color: var(--dark-blue);
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:disabled { background: #475569; cursor: not-allowed; }
+
+        #message { 
+            margin-top: 25px; 
+            font-size: 1.2rem; 
+            min-height: 60px; 
+            font-weight: bold;
+        }
+
+        .btn-restart { background: #4ade80; display: none; margin: 20px auto 0; }
+
+        @keyframes blink { 50% { opacity: 0.5; } }
+    </style>
+
+
+
+    <audio id="sndWin" src="https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3"></audio>
+    <audio id="sndWrong" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3"></audio>
+    <audio id="sndError" src="https://assets.mixkit.co/active_storage/sfx/2572/2572-preview.mp3"></audio>
+    <audio id="sndTimeout" src="https://assets.mixkit.co/active_storage/sfx/1003/1003-preview.mp3"></audio>
+
+    <div class="game-card">
+        <div id="timer">47</div>
+        <h1 style="color: var(--accent-blue); margin-top: 0;">تحدي الـ 500 ⏱️</h1>
+        <p>خمن الرقم قبل انتهاء الوقت!</p>
+        
+        <div id="gameControls">
+            <input type="number" id="guessInput" placeholder="؟" min="1" max="500">
+            <br>
+            <button id="guessBtn" onclick="checkGuess()">تحقق من التخمين</button>
+        </div>
+
+        <div id="message"></div>
+        <button class="btn-restart" id="restartBtn" onclick="location.reload()">إلعب مرة أخرى 🔄</button>
+    </div>
+
+    <script>
+        let targetNumber = Math.floor(Math.random() * 500) + 1;
+        let timeLeft = 60;
+        let gameActive = true;
+        
+        const timerDisplay = document.getElementById('timer');
+        const messageDisplay = document.getElementById('message');
+        const guessInput = document.getElementById('guessInput');
+        const guessBtn = document.getElementById('guessBtn');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // جلب الأصوات
+        const sndWin = document.getElementById('sndWin');
+        const sndWrong = document.getElementById('sndWrong');
+        const sndError = document.getElementById('sndError');
+        const sndTimeout = document.getElementById('sndTimeout');
+
+        // بدء العداد التنازلي
+        const countdown = setInterval(() => {
+            if (!gameActive) {
+                clearInterval(countdown);
+                return;
+            }
+            
+            timeLeft--;
+            timerDisplay.innerText = timeLeft;
+
+            if (timeLeft <= 10) timerDisplay.classList.add('timer-low');
+
+            if (timeLeft <= 0) {
+                endGame(false, "انتهى الوقت! الرقم كان: " + targetNumber);
+                sndTimeout.play();
+            }
+        }, 1000);
+
+        function playSound(sound) {
+            sound.currentTime = 0;
+            sound.play().catch(() => {});
+        }
+
+        function checkGuess() {
+            if (!gameActive) return;
+
+            const userGuess = parseInt(guessInput.value);
+            
+            if (isNaN(userGuess) || userGuess < 1 || userGuess > 500) {
+                messageDisplay.innerText = "أدخل رقم بين 1 و 500! ⚠️";
+                playSound(sndError);
+                return;
+            }
+
+            if (userGuess === targetNumber) {
+                endGame(true, "🎉 مذهل! لقد وجدت الرقم الصحيح!");
+                playSound(sndWin);
+            } else {
+                // التلميح يظل ظاهراً ويتحدث
+                let hint = userGuess > targetNumber ? "رقمك كبير 👇" : "رقمك صغير 👆";
+                messageDisplay.innerHTML = `<span style="color:white">آخر تخمين (${userGuess}):</span><br>${hint}`;
+                playSound(sndWrong);
+            }
+
+            guessInput.value = '';
+            guessInput.focus();
+        }
+
+        function endGame(isWin, msg) {
+            gameActive = false;
+            clearInterval(countdown);
+            messageDisplay.innerHTML = msg;
+            messageDisplay.style.color = isWin ? "#4ade80" : "#ef4444";
+            guessInput.disabled = true;
+            guessBtn.disabled = true;
+            restartBtn.style.display = "block";
+        }
+
+        // دعم زر Enter
+        guessInput.addEventListener("keyup", (event) => {
+            if (event.key === "Enter") checkGuess();
+        });
+    </script>
+
+
+                <script>// Write JavaScript here</script>
+            
+        
+    </body>
